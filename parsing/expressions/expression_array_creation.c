@@ -3,7 +3,7 @@
 #pragma ide diagnostic ignored "modernize-use-nullptr"
 
 expression_parsing_result_t expression_array_creation_get_data_from(tokens_t tokens, bool is_strict) {
-    if (tokens.count < 2)
+    if (tokens.count < 2) // {}
         return FAILED_TO_PARSE_EXPRESSION;
 
     if (!chop_operator(&tokens, operator_open_curly, chop_direction_front))

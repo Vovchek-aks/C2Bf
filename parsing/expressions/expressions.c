@@ -11,6 +11,7 @@
 #include "expression_unary_operation.c"
 #include "expression_binary_operation.c"
 #include "expression_array_creation.c"
+#include "expression_ternary_if.c"
 #include "../tokens_operations.c"
 #pragma ide diagnostic ignored "bugprone-sizeof-expression"
 #pragma ide diagnostic ignored "modernize-use-nullptr"
@@ -29,11 +30,12 @@ void init_expressions_parsing(void) {
     expression_parsers_set(expression_kind_element_access, expression_element_access_get_data_from);
     expression_parsers_set(expression_kind_indexing, expression_indexing_get_data_from);
     expression_parsers_set(expression_kind_function_call, expression_function_call_get_data_from);
+    expression_parsers_set(expression_kind_type_conversion, expression_type_conversion_get_data_from);
+    expression_parsers_set(expression_kind_array_creation, expression_array_creation_get_data_from);
+    expression_parsers_set(expression_kind_ternary_if, expression_ternary_if_get_data_from);
     expression_parsers_set(expression_kind_function_call, expression_binary_operation_get_data_from);
     expression_parsers_set(expression_kind_function_call, expression_unary_prefix_operation_get_data_from);
     expression_parsers_set(expression_kind_function_call, expression_unary_postfix_operation_get_data_from);
-    expression_parsers_set(expression_kind_type_conversion, expression_type_conversion_get_data_from);
-    expression_parsers_set(expression_kind_array_creation, expression_array_creation_get_data_from);
 
     init_expression_unary_operation_parsing();
     init_expression_binary_operation_parsing();
@@ -93,6 +95,8 @@ static char *str_expression_name(expression_t *expression) {
             return EXPRESSION_TYPE_CONVERSION_NAME;
         case expression_kind_array_creation:
             return EXPRESSION_ARRAY_CREATION_NAME;
+        case expression_kind_ternary_if:
+            return EXPRESSION_TERNARY_IF_NAME;
         default:
             assert(false);
     }
@@ -114,6 +118,8 @@ static void write_expression_data(expression_t *expression, char **buffer) {
             return write_expression_type_conversion_data_from(expression->data.as_type_conversion, buffer);
         case expression_kind_array_creation:
             return write_expression_array_creation_data_from(expression->data.as_array_creation, buffer);
+        case expression_kind_ternary_if:
+            return write_expression_ternary_if_data_from(expression->data.as_ternary_if, buffer);
         default:
             assert(false);
     }
@@ -171,6 +177,9 @@ void free_expression(expression_t *expression) {
             break;
         case expression_kind_array_creation:
             free_expression_array_creation_data(expression->data.as_array_creation);
+            break;
+        case expression_kind_ternary_if:
+            free_expression_ternary_if_data(expression->data.as_ternary_if);
             break;
         default:
             assert(false);

@@ -43,6 +43,12 @@ typedef struct {
     expressions_t elements;
 } expression_array_creation_data_t;
 
+typedef struct {
+    expression_t *condition;
+    expression_t *true_result;
+    expression_t *false_result;
+} expression_ternary_if_data_t;
+
 typedef union {
     expression_name_data_t as_name;
     expression_literal_data_t as_literal;
@@ -51,6 +57,7 @@ typedef union {
     expression_type_conversion_data_t as_type_conversion;
     expression_function_call_data_t as_function_call;
     expression_array_creation_data_t as_array_creation;
+    expression_ternary_if_data_t as_ternary_if;
 } expression_data_t;
 
 typedef enum {

@@ -43,6 +43,9 @@ type_t *get_type_named(char *name) {
 }
 
 static type_t *get_array_type(type_t *element, size_t length) {
+    assert(element);
+    assert(length);
+
     array_type_key_t key = {element, length};
     type_t *type = dict_get_cmp(array_types, key, NULL, CMP_ARRAY_TYPE_KEY);
     if (type)
@@ -113,6 +116,33 @@ static size_t get_bytes_count_for(char *int_literal, bool is_signed) {
     return 8;
 }
 
+type_t *get_common_type(type_t *first, type_t *second) {
+    if (first == second)
+        return first;
+
+    if (first->kind != second->kind)
+        return NULL;
+
+    if (first->kind == type_kind_array) {
+        type_t *element = get_common_type(first->data.as_array.element,
+                                         second->data.as_array.element);
+        if (!element)
+            return NULL;
+
+        return get_array_type(element, max(first->bytes / first->data.as_array.element->bytes,
+                                           second->bytes / second->data.as_array.element->bytes));
+    }
+
+    if (first->kind == type_kind_int) {
+        bool is_signed = first->data.as_int.is_signed || second->data.as_int.is_signed;
+        char name[10] = {};
+        sprintf(name, is_signed ? "int%lld_t" : "uint%lld_t", max(first->bytes, second->bytes) * 8);
+        return dict_get_cmp_no_default(named_types, name, strcmp);
+    }
+
+    return NULL;
+}
+
 type_t *get_type_of(expression_t *expression) {
     switch (expression->kind) {
         case expression_kind_literal: {
@@ -156,21 +186,20 @@ type_t *get_type_of(expression_t *expression) {
 
         case expression_kind_array_creation: {
             expression_array_creation_data_t data = expression->data.as_array_creation;
-            size_t max_bytes = 0;
-            bool is_signed = false;
+            type_t *common_type = get_type_of(data.elements.data[0]);
             list_for(data.elements, element) {
                 type_t *type = get_type_of(element);
-                assert(type->kind == type_kind_int);
-
-                if (type->bytes > max_bytes)
-                    max_bytes = type->bytes;
-                if (type->data.as_int.is_signed)
-                    is_signed = true;
+                common_type = get_common_type(common_type, type);
+                if (!common_type)
+                    return NULL;
             }
-            char name[10] = {};
-            sprintf(name, is_signed ? "int%lld_t" : "uint%lld_t", max_bytes * 8);
-            return get_array_type(dict_get_cmp_no_default(named_types, name, strcmp),
-                                  data.elements.count);
+            return get_array_type(common_type, data.elements.count);
+        }
+
+        case expression_kind_ternary_if: {
+            expression_ternary_if_data_t data = expression->data.as_ternary_if;
+            return get_common_type(get_type_of(data.true_result),
+                                   get_type_of(data.false_result));
         }
 
         default:
