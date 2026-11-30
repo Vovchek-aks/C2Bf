@@ -2,6 +2,7 @@
 #define TOKEN_LITERAL
 
 #include "tokenizer.h"
+#include "../string_helper/string_helper.h"
 
 #define TOKEN_LITERAL_NAME "TOKEN_LITERAL"
 
@@ -15,7 +16,7 @@ typedef enum {
 
 typedef struct {
     token_literal_kind_t kind;
-    char *line;
+    string_t line;
 } token_literal_data_t;
 
 tokenization_status_t token_literal_number_get_status(char *line);

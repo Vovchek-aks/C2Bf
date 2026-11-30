@@ -36,23 +36,20 @@ token_literal_data_t token_literal_number_get_data_from(char *line) {
     size_t dots_count = strcnt(line, '.');
     assert(dots_count <= 1);
 
-    size_t length = strlen(line);
-    char *buffer = malloc(length + 1);
-    buffer[length] = 0;
-    strcpy(buffer, line);
-
     token_literal_data_t data = {
         .kind = dots_count == 0 ? token_literal_kind_int : token_literal_kind_float,
-        .line = buffer
+        .line = string_from_cstr(strdup(line))
     };
 
     return data;
 }
 
-static void escape_str(char *line, char *buffer) {
+static string_t escape_str(char *line) {
     assert(line);
     if (!*line)
-        return;
+        return NULL_STRING;
+
+    char buffer[strlen(line) + 1] = {};
 
     uint8_t is_just_escaped = 0;
     size_t index = 0;
@@ -70,6 +67,11 @@ static void escape_str(char *line, char *buffer) {
         buffer[index] = 0;
         is_just_escaped = 1;
     }
+
+    char *escaped = malloc(index);
+    strcpy(escaped, buffer);
+    escaped[index] = 0;
+    return to_string(escaped, index);
 }
 
 static void unescape_str(char *line, char *buffer) {
@@ -98,14 +100,9 @@ token_literal_data_t token_literal_str_or_char_try_get_data_from(char *line) {
     char buffer[length + 1] = {};
     strncpy(buffer, line + 1, length);
 
-    char raw_escaped[length + 1] = {};
-    escape_str(buffer, raw_escaped);
+    string_t escaped = escape_str(buffer);
 
-    length = strlen(raw_escaped);
-    char *escaped = malloc(length + 1);
-    strcpy(escaped, raw_escaped);
-
-    assert(kind != token_literal_kind_char || length == 1);
+    assert(kind != token_literal_kind_char || escaped.count == 1);
     token_literal_data_t data = {
         .kind = kind,
         .line = escaped
@@ -135,12 +132,12 @@ void write_token_literal_data(token_literal_data_t data, char **buffer) {
     string_extend(buffer, ": ");
 
     if (data.kind == token_literal_kind_float || data.kind == token_literal_kind_int) {
-        string_extend(buffer, data.line);
+        string_extend(buffer, data.line.data);
         return;
     }
 
     char sub_buffer[256] = {};
-    unescape_str(data.line, sub_buffer);
+    unescape_str(data.line.data, sub_buffer);
 
     char *quote = data.kind == token_literal_kind_str ? "\"" : "'";
 
@@ -153,6 +150,6 @@ int64_t get_token_literal_value_as_int(token_literal_data_t data) {
     assert(data.kind == token_literal_kind_int);
 
     int64_t result;
-    sscanf(data.line, "%lld", &result);
+    sscanf(data.line.data, "%lld", &result);
     return result;
 }

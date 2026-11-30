@@ -75,7 +75,7 @@ type_t *get_type_from_parsed(parsed_type_t *parsed_type) {
     abort();
 }
 
-static type_t *get_str_type(char *line) {
+static type_t *get_str_type(string_t line) {
     parsed_type_t element = {
             .kind = parsed_type_kind_name,
             .data = {
@@ -84,7 +84,7 @@ static type_t *get_str_type(char *line) {
     };
     fake_tokens_new(1);
     char buffer[10] = {};
-    sprintf(buffer, "%lld", strlen(line));
+    sprintf(buffer, "%lld", line.count);
     fake_tokens_append_token_literal(token_literal_kind_int, strdup(buffer));
     expression_t *size = parse_expression(list_view(fake_tokens_current), true);
     parsed_type_t parsed_type = {
@@ -143,8 +143,8 @@ type_t *get_type_of(expression_t *expression) {
 
             assert(data->kind == token_literal_kind_int);
 
-            bool is_signed = data->line[0] == '-';
-            uint8_t bytes = get_bytes_count_for(data->line, is_signed);
+            bool is_signed = data->line.data[0] == '-';
+            uint8_t bytes = get_bytes_count_for(data->line.data, is_signed);
 
             dict_for(named_types, pair) {
         type_t *type = pair.value;
