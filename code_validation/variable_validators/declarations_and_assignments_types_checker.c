@@ -1,7 +1,7 @@
 #pragma ide diagnostic ignored "modernize-use-nullptr"
 
 
-void assignment_types_checker_push_observer(statement_t *statement) {
+void assignment_types_checker_pull_observer(statement_t *statement) {
     if (statement->kind != statement_kind_assignment)
         return;
 
@@ -17,7 +17,7 @@ void assignment_types_checker_push_observer(statement_t *statement) {
         display_validation_error(statement, "Incompatible types.");
 }
 
-void declaration_types_checker_push_observer(statement_t *statement) {
+void declaration_types_checker_pull_observer(statement_t *statement) {
     if (statement->kind != statement_kind_variable_declaration)
         return;
 

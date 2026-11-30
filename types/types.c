@@ -132,7 +132,7 @@ static size_t get_bytes_count_for(char *int_literal, bool is_signed) {
 
 type_t *get_type_of(expression_t *expression) {
     switch (expression->kind) {
-        case expression_kind_literal:
+        case expression_kind_literal: {
             token_literal_data_t *data = expression->data.as_literal.token;
 
             if (data->kind == token_literal_kind_char)
@@ -147,21 +147,28 @@ type_t *get_type_of(expression_t *expression) {
             uint8_t bytes = get_bytes_count_for(data->line.data, is_signed);
 
             dict_for(named_types, pair) {
-        type_t *type = pair.value;
-        if (type->kind != type_kind_int)
-            continue;
-        type_int_data_t type_data = type->data.as_int;
-        if (type_data.is_signed == is_signed
-            && type->bytes == bytes)
-            return type;
-    }
+                type_t *type = pair.value;
+                if (type->kind != type_kind_int)
+                    continue;
+                type_int_data_t type_data = type->data.as_int;
+                if (type_data.is_signed == is_signed
+                    && type->bytes == bytes)
+                    return type;
+            }
             abort();
+        }
 
         case expression_kind_name:
             return get_variable_type(expression->data.as_name.token->name);
 
         case expression_kind_type_conversion:
             return get_type_from_parsed(expression->data.as_type_conversion.type);
+
+        case expression_kind_indexing:
+            expression_indexing_data_t data = expression->data.as_indexing;
+            type_t *array = get_type_of(data.array);
+            assert(array->kind == type_kind_array);
+            return array->data.as_array.element;
 
         default:
             return NULL;
@@ -173,7 +180,7 @@ static bool is_able_to_assign_ints(type_t *left, type_t *right) {
     assert(right->kind == type_kind_int);
 
     if (right->data.as_int.is_signed
-         && !left->data.as_int.is_signed)
+        && !left->data.as_int.is_signed)
         return false;
 
     return left->bytes >= right->bytes;
