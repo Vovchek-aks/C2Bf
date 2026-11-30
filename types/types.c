@@ -168,17 +168,42 @@ type_t *get_type_of(expression_t *expression) {
     }
 }
 
+static bool is_able_to_assign_ints(type_t *left, type_t *right) {
+    assert(left->kind == type_kind_int);
+    assert(right->kind == type_kind_int);
+
+    if (right->data.as_int.is_signed
+         && !left->data.as_int.is_signed)
+        return false;
+
+    return left->bytes >= right->bytes;
+}
+
+static bool is_able_to_assign_arrays(type_t *left, type_t *right) {
+    assert(left->kind == type_kind_array);
+    assert(right->kind == type_kind_array);
+
+    if (!is_able_to_assign(left->data.as_array.element, right->data.as_array.element))
+        return false;
+
+    return left->bytes >= right->bytes;
+}
+
 bool is_able_to_assign(type_t *left, type_t *right) {
     if (left == right)
         return true;
 
-    if (left->kind != type_kind_int
-        || right->kind != type_kind_int)
+    if (left->kind != right->kind)
         return false;
 
-    if (right->data.as_int.is_signed
-        && !left->data.as_int.is_signed)
-        return false;
+    switch (left->kind) {
+        case type_kind_int:
+            return is_able_to_assign_ints(left, right);
+        case type_kind_array:
+            return is_able_to_assign_arrays(left, right);
+        case type_kind_void:
+            return false;
+    }
 
-    return left->bytes >= right->bytes;
+    return false;
 }
