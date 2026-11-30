@@ -10,6 +10,7 @@
 #include "expression_function_call.c"
 #include "expression_unary_operation.c"
 #include "expression_binary_operation.c"
+#include "expression_array_creation.c"
 #include "../tokens_operations.c"
 #pragma ide diagnostic ignored "bugprone-sizeof-expression"
 #pragma ide diagnostic ignored "modernize-use-nullptr"
@@ -32,6 +33,7 @@ void init_expressions_parsing(void) {
     expression_parsers_set(expression_kind_function_call, expression_unary_prefix_operation_get_data_from);
     expression_parsers_set(expression_kind_function_call, expression_unary_postfix_operation_get_data_from);
     expression_parsers_set(expression_kind_type_conversion, expression_type_conversion_get_data_from);
+    expression_parsers_set(expression_kind_array_creation, expression_array_creation_get_data_from);
 
     init_expression_unary_operation_parsing();
     init_expression_binary_operation_parsing();
@@ -89,6 +91,8 @@ static char *str_expression_name(expression_t *expression) {
             return EXPRESSION_FUNCTION_CALL_NAME;
         case expression_kind_type_conversion:
             return EXPRESSION_TYPE_CONVERSION_NAME;
+        case expression_kind_array_creation:
+            return EXPRESSION_ARRAY_CREATION_NAME;
         default:
             assert(false);
     }
@@ -108,6 +112,8 @@ static void write_expression_data(expression_t *expression, char **buffer) {
             return write_expression_function_call_data_from(expression->data.as_function_call, buffer);
         case expression_kind_type_conversion:
             return write_expression_type_conversion_data_from(expression->data.as_type_conversion, buffer);
+        case expression_kind_array_creation:
+            return write_expression_array_creation_data_from(expression->data.as_array_creation, buffer);
         default:
             assert(false);
     }
@@ -162,6 +168,9 @@ void free_expression(expression_t *expression) {
             break;
         case expression_kind_type_conversion:
             free_expression_type_conversion_data(expression->data.as_type_conversion);
+            break;
+        case expression_kind_array_creation:
+            free_expression_array_creation_data(expression->data.as_array_creation);
             break;
         default:
             assert(false);

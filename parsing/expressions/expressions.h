@@ -11,6 +11,7 @@ typedef enum {
     expression_kind_indexing,
     expression_kind_name,
     expression_kind_struct_creation,
+    expression_kind_array_creation,
     expression_kind_ternary_if,
     expression_kind_scope,
     expression_kind_literal,

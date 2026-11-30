@@ -42,6 +42,26 @@ type_t *get_type_named(char *name) {
     return dict_get_cmp(named_types, name, NULL, strcmp);
 }
 
+static type_t *get_array_type(type_t *element, size_t length) {
+    array_type_key_t key = {element, length};
+    type_t *type = dict_get_cmp(array_types, key, NULL, CMP_ARRAY_TYPE_KEY);
+    if (type)
+        return type;
+
+    type_t new_type = {
+            type_kind_array,
+            {
+                    .as_array = {
+                            .element = element
+                    }
+            },
+            element->bytes * length
+    };
+    list_push(types, new_type);
+    dict_set_cmp(array_types, key, &list_last(types), CMP_ARRAY_TYPE_KEY);
+    return &list_last(types);
+}
+
 type_t *get_type_from_parsed(parsed_type_t *parsed_type) {
     switch (parsed_type->kind) {
         case parsed_type_kind_name:
@@ -54,51 +74,14 @@ type_t *get_type_from_parsed(parsed_type_t *parsed_type) {
             size_t length = get_token_literal_value_as_int(*data.size->data.as_literal.token);
 
             type_t *element = get_type_from_parsed(data.element);
-            array_type_key_t key = {element, length};
-            type_t *type = dict_get_cmp(array_types, key, NULL, CMP_ARRAY_TYPE_KEY);
-            if (type)
-                return type;
+            return get_array_type(element, length);
 
-            type_t new_type = {
-                    type_kind_array,
-                    {
-                            .as_array = {
-                                    .element = element
-                            }
-                    },
-                    element->bytes * length
-            };
-            list_push(types, new_type);
-            dict_set_cmp(array_types, key, &list_last(types), CMP_ARRAY_TYPE_KEY);
-            return &list_last(types);
     }
     abort();
 }
 
 static type_t *get_str_type(string_t line) {
-    parsed_type_t element = {
-            .kind = parsed_type_kind_name,
-            .data = {
-                    .as_name = {"char"}
-            }
-    };
-    fake_tokens_new(1);
-    char buffer[10] = {};
-    sprintf(buffer, "%lld", line.count);
-    fake_tokens_append_token_literal(token_literal_kind_int, strdup(buffer));
-    expression_t *size = parse_expression(list_view(fake_tokens_current), true);
-    parsed_type_t parsed_type = {
-            .kind = parsed_type_kind_array,
-            .data = {
-                    .as_array = {
-                            .element = &element,
-                            .size = size
-                    }
-            }
-    };
-    type_t *type = get_type_from_parsed(&parsed_type);
-    fake_tokens_remove_last_list();
-    return type;
+    return get_array_type(dict_get_cmp_no_default(named_types, "char", strcmp), line.count);
 }
 
 static size_t get_bytes_count_for(char *int_literal, bool is_signed) {
@@ -164,11 +147,31 @@ type_t *get_type_of(expression_t *expression) {
         case expression_kind_type_conversion:
             return get_type_from_parsed(expression->data.as_type_conversion.type);
 
-        case expression_kind_indexing:
+        case expression_kind_indexing: {
             expression_indexing_data_t data = expression->data.as_indexing;
             type_t *array = get_type_of(data.array);
             assert(array->kind == type_kind_array);
             return array->data.as_array.element;
+        }
+
+        case expression_kind_array_creation: {
+            expression_array_creation_data_t data = expression->data.as_array_creation;
+            size_t max_bytes = 0;
+            bool is_signed = false;
+            list_for(data.elements, element) {
+                type_t *type = get_type_of(element);
+                assert(type->kind == type_kind_int);
+
+                if (type->bytes > max_bytes)
+                    max_bytes = type->bytes;
+                if (type->data.as_int.is_signed)
+                    is_signed = true;
+            }
+            char name[10] = {};
+            sprintf(name, is_signed ? "int%lld_t" : "uint%lld_t", max_bytes * 8);
+            return get_array_type(dict_get_cmp_no_default(named_types, name, strcmp),
+                                  data.elements.count);
+        }
 
         default:
             return NULL;

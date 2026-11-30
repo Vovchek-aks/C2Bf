@@ -39,6 +39,10 @@ typedef struct {
     expressions_t arguments;
 } expression_function_call_data_t;
 
+typedef struct {
+    expressions_t elements;
+} expression_array_creation_data_t;
+
 typedef union {
     expression_name_data_t as_name;
     expression_literal_data_t as_literal;
@@ -46,6 +50,7 @@ typedef union {
     expression_indexing_data_t as_indexing;
     expression_type_conversion_data_t as_type_conversion;
     expression_function_call_data_t as_function_call;
+    expression_array_creation_data_t as_array_creation;
 } expression_data_t;
 
 typedef enum {
