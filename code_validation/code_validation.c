@@ -4,6 +4,7 @@
 #include "variable_validators/variables_filler.c"
 #include "variable_validators/variables_usage_after_declaration_validation.c"
 #include "indexing_validation.c"
+#include "return_type_validation.c"
 #pragma ide diagnostic ignored "misc-no-recursion"
 
 typedef void (*statement_observer)(statement_t *statement);
@@ -29,6 +30,8 @@ void init_program_validation() {
     list_push(statement_pull_observers, variables_filler_pull_observer);
 
     list_push(expression_push_observers, indexing_expression_push_observer);
+
+    list_push(statement_push_observers, return_type_statement_push_observer);
 
     list_push(expression_push_observers, variables_usage_after_declaration_expression_push_observer);
     list_push(statement_push_observers, variables_usage_after_declaration_statement_push_observer);
@@ -111,5 +114,7 @@ static void try_process_expression(expression_t *expression) {
 }
 
 void validate_program(program_t *program) {
+    return_type_function_push_observer(program->main);
+
     try_process_statement(program->main->body);
 }

@@ -27,7 +27,7 @@ expression_parsing_result_t expression_array_creation_get_data_from(tokens_t tok
 
 
 void write_expression_array_creation_data_from(expression_array_creation_data_t data, char **buffer) {
-    *buffer += snprintf(*buffer, 20, "(elms: %llu):", data.elements.count);
+    *buffer += snprintf(*buffer, 20, "(elems=%llu):", data.elements.count);
 
     list_enumerated_for(data.elements, element, index) {
         *buffer += snprintf(*buffer, 20, "\n.element_%llu = ", index);

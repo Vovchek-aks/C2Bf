@@ -117,7 +117,7 @@ static size_t get_bytes_count_for(char *int_literal, bool is_signed) {
 }
 
 type_t *get_common_type(type_t *first, type_t *second) {
-    if (!first && !second)
+    if (!first || !second)
         return NULL;
 
     if (first == second)
