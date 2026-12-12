@@ -44,7 +44,6 @@ type_t *get_type_named(char *name) {
 
 static type_t *get_array_type(type_t *element, size_t length) {
     assert(element);
-    assert(length);
 
     array_type_key_t key = {element, length};
     type_t *type = dict_get_cmp(array_types, key, NULL, CMP_ARRAY_TYPE_KEY);
@@ -65,16 +64,24 @@ static type_t *get_array_type(type_t *element, size_t length) {
     return &list_last(types);
 }
 
+static size_t get_array_length(parsed_type_array_data_t data) {
+    if (!data.size)
+        return 0;
+
+    assert(data.size->kind == expression_kind_literal);
+    assert(data.size->data.as_literal.token->kind == token_literal_kind_int);
+    size_t length = get_token_literal_value_as_int(*data.size->data.as_literal.token);
+    assert(length);
+    return length;
+}
+
 type_t *get_type_from_parsed(parsed_type_t *parsed_type) {
     switch (parsed_type->kind) {
         case parsed_type_kind_name:
             return get_type_named(parsed_type->data.as_name.name);
         case parsed_type_kind_array:
             parsed_type_array_data_t data = parsed_type->data.as_array;
-            assert(data.size);
-            assert(data.size->kind == expression_kind_literal);
-            assert(data.size->data.as_literal.token->kind == token_literal_kind_int);
-            size_t length = get_token_literal_value_as_int(*data.size->data.as_literal.token);
+            size_t length = get_array_length(data);
 
             type_t *element = get_type_from_parsed(data.element);
             return get_array_type(element, length);
@@ -132,8 +139,13 @@ type_t *get_common_type(type_t *first, type_t *second) {
         if (!element)
             return NULL;
 
-        return get_array_type(element, max(first->bytes / first->data.as_array.element->bytes,
-                                           second->bytes / second->data.as_array.element->bytes));
+        size_t first_length = first->bytes / first->data.as_array.element->bytes;
+        size_t second_length = second->bytes / second->data.as_array.element->bytes;
+        size_t length = max(first_length, second_length);
+        if (!first_length || !second_length)
+            length = 0;
+
+        return get_array_type(element, length);
     }
 
     if (first->kind == type_kind_int) {
@@ -211,5 +223,11 @@ type_t *get_type_of(expression_t *expression, variables_tree_t *variables_tree) 
 }
 
 bool is_able_to_assign(type_t *left, type_t *right) {
-    return get_common_type(left, right) == left;
+    type_t *common_type = get_common_type(left, right);
+    if (common_type
+        && common_type->kind == type_kind_array
+        && common_type->bytes == 0)
+        return true;
+
+    return common_type == left;
 }

@@ -12,7 +12,7 @@ void return_type_statement_push_observer(statement_t *statement, code_validation
     if (statement->kind != statement_kind_return)
         return;
 
-    type_t *type = get_type_of(statement->data.as_return.value, &state->of_variables_filler.tree);
+    type_t *type = get_type_of(statement->data.as_return.value, state->of_variables_filler.node);
     if (!is_able_to_assign(state->of_return_type.current_function_return_type, type))
         display_validation_error(statement->data.as_return.value, "Incorrect return type.");
 }

@@ -25,7 +25,7 @@ DICT(code_validation_stage_t, expression_observers_t *) expression_pull_observer
               (CONCAT(node_type, _observers_t)) {});                                                                   \
     CONCAT(node_type, _observers_t) *                                                                                  \
     CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))))) =                              \
-        &list_last(CONCAT(node_type, _observers));                                                                     \
+           &list_last(CONCAT(node_type, _observers));                                                                  \
     list_alloc(*CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))))));                  \
     dict_set(CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))), CONCAT(code_validation_stage_, stage),          \
              CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))))))
@@ -44,24 +44,45 @@ void init_program_validation() {
     add_stage_observer(before_ast_simplification, push, expression);
     add_stage_observer(before_ast_simplification, pull, expression);
 
+    add_stage_observer(after_ast_simplification, push, statement);
+    add_stage_observer(after_ast_simplification, pull, statement);
+    add_stage_observer(after_ast_simplification, push, expression);
+    add_stage_observer(after_ast_simplification, pull, expression);
+
     init_cycle_flow_validator();
     list_push(*before_ast_simplification_statement_push_observers, cycle_flow_push_statement_observer);
     list_push(*before_ast_simplification_statement_pull_observers, cycle_flow_pull_statement_observer);
+    list_push(*after_ast_simplification_statement_push_observers, cycle_flow_push_statement_observer);
+    list_push(*after_ast_simplification_statement_pull_observers, cycle_flow_pull_statement_observer);
 
     list_push(*before_ast_simplification_statement_push_observers, variables_filler_push_observer);
     list_push(*before_ast_simplification_statement_pull_observers, variables_filler_pull_observer);
+    list_push(*after_ast_simplification_statement_push_observers, variables_filler_push_observer);
+    list_push(*after_ast_simplification_statement_pull_observers, variables_filler_pull_observer);
 
     list_push(*before_ast_simplification_expression_push_observers, indexing_expression_push_observer);
+    list_push(*after_ast_simplification_expression_push_observers, indexing_expression_push_observer);
 
     list_push(*before_ast_simplification_statement_push_observers, return_type_statement_push_observer);
+    list_push(*after_ast_simplification_statement_push_observers, return_type_statement_push_observer);
 
     list_push(*before_ast_simplification_expression_push_observers,
               variables_usage_after_declaration_expression_push_observer);
     list_push(*before_ast_simplification_statement_push_observers,
               variables_usage_after_declaration_statement_push_observer);
+    list_push(*after_ast_simplification_expression_push_observers,
+              variables_usage_after_declaration_expression_push_observer);
+    list_push(*after_ast_simplification_statement_push_observers,
+              variables_usage_after_declaration_statement_push_observer);
 
-    list_push(*before_ast_simplification_statement_pull_observers, assignment_types_checker_pull_observer);
-    list_push(*before_ast_simplification_statement_pull_observers, declaration_types_checker_pull_observer);
+    list_push(*before_ast_simplification_statement_pull_observers,
+              before_ast_simplification_assignment_types_checker_pull_observer);
+    list_push(*before_ast_simplification_statement_pull_observers,
+              before_ast_simplification_declaration_types_checker_pull_observer);
+    list_push(*after_ast_simplification_statement_pull_observers,
+              after_ast_simplification_assignment_types_checker_pull_observer);
+    list_push(*after_ast_simplification_statement_pull_observers,
+              after_ast_simplification_declaration_types_checker_pull_observer);
 }
 
 static void try_process_expression(expression_t *expression, code_validation_state_t *state);
@@ -142,8 +163,6 @@ static void try_process_expression(expression_t *expression, code_validation_sta
 }
 
 static void fill_state(code_validation_state_t *state) {
-    state->stage = code_validation_stage_before_ast_simplification;
-
     fill_cycle_flow_validator_state(&state->of_cycle_flow);
     fill_variables_filler_state(&state->of_variables_filler);
     fill_return_type_validator_state(&state->of_return_type);
@@ -151,9 +170,16 @@ static void fill_state(code_validation_state_t *state) {
 
 void validate_program(program_t *program) {
     code_validation_state_t state;
+
     fill_state(&state);
-
+    state.stage = code_validation_stage_before_ast_simplification;
     return_type_function_push_observer(program->main, &state);
+    try_process_statement(program->main->body, &state);
 
+//    ...
+
+    fill_state(&state);
+    state.stage = code_validation_stage_after_ast_simplification;
+    return_type_function_push_observer(program->main, &state);
     try_process_statement(program->main->body, &state);
 }
