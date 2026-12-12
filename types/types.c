@@ -146,7 +146,7 @@ type_t *get_common_type(type_t *first, type_t *second) {
     return NULL;
 }
 
-type_t *get_type_of(expression_t *expression) {
+type_t *get_type_of(expression_t *expression, variables_tree_t *variables_tree) {
     switch (expression->kind) {
         case expression_kind_literal: {
             token_literal_data_t *data = expression->data.as_literal.token;
@@ -175,23 +175,23 @@ type_t *get_type_of(expression_t *expression) {
         }
 
         case expression_kind_name:
-            return get_variable_type(expression->data.as_name.token->name);
+            return get_variable_type(expression->data.as_name.token->name, variables_tree);
 
         case expression_kind_type_conversion:
             return get_type_from_parsed(expression->data.as_type_conversion.type);
 
         case expression_kind_indexing: {
             expression_indexing_data_t data = expression->data.as_indexing;
-            type_t *array = get_type_of(data.array);
+            type_t *array = get_type_of(data.array, variables_tree);
             assert(array->kind == type_kind_array);
             return array->data.as_array.element;
         }
 
         case expression_kind_array_creation: {
             expression_array_creation_data_t data = expression->data.as_array_creation;
-            type_t *common_type = get_type_of(data.elements.data[0]);
+            type_t *common_type = get_type_of(data.elements.data[0], variables_tree);
             list_for(data.elements, element) {
-                type_t *type = get_type_of(element);
+                type_t *type = get_type_of(element, variables_tree);
                 common_type = get_common_type(common_type, type);
                 if (!common_type)
                     return NULL;
@@ -201,8 +201,8 @@ type_t *get_type_of(expression_t *expression) {
 
         case expression_kind_ternary_if: {
             expression_ternary_if_data_t data = expression->data.as_ternary_if;
-            return get_common_type(get_type_of(data.true_result),
-                                   get_type_of(data.false_result));
+            return get_common_type(get_type_of(data.true_result, variables_tree),
+                                   get_type_of(data.false_result, variables_tree));
         }
 
         default:

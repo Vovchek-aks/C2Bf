@@ -1,5 +1,3 @@
-static size_t cycle_flow_validator_cycles_deepness = 0;
-
 LIST(statement_kind_t) cycles;
 LIST(statement_kind_t) cycle_control_flow_statements;
 
@@ -13,18 +11,22 @@ void init_cycle_flow_validator() {
     list_push(cycle_control_flow_statements, statement_kind_break);
 }
 
-void cycle_flow_push_observer(statement_t *statement) {
+void fill_cycle_flow_validator_state(cycle_flow_validator_state_t *state) {
+    state->deepness = 0;
+}
+
+void cycle_flow_push_statement_observer(statement_t *statement, code_validation_state_t *state) {
     if (list_contains(cycles, statement->kind)) {
-        cycle_flow_validator_cycles_deepness++;
+        state->of_cycle_flow.deepness++;
         return;
     }
 
     if (list_contains(cycle_control_flow_statements, statement->kind)
-        && cycle_flow_validator_cycles_deepness == 0)
+        && state->of_cycle_flow.deepness == 0)
         display_validation_error(statement, "Break and continue cannot appear outside of cycle.");
 }
 
-void cycle_flow_pull_observer(statement_t *statement) {
+void cycle_flow_pull_statement_observer(statement_t *statement, code_validation_state_t *state) {
     if (list_contains(cycles, statement->kind))
-        cycle_flow_validator_cycles_deepness--;
+        state->of_cycle_flow.deepness--;
 }

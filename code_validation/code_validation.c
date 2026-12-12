@@ -7,8 +7,8 @@
 #include "return_type_validation.c"
 #pragma ide diagnostic ignored "misc-no-recursion"
 
-typedef void (*statement_observer)(statement_t *statement);
-typedef void (*expression_observer)(expression_t *expression);
+typedef void (*statement_observer)(statement_t *statement, code_validation_state_t *state);
+typedef void (*expression_observer)(expression_t *expression, code_validation_state_t *state);
 
 LIST(statement_observer) statement_push_observers;
 LIST(statement_observer) statement_pull_observers;
@@ -22,10 +22,9 @@ void init_program_validation() {
     list_alloc(expression_pull_observers);
 
     init_cycle_flow_validator();
-    list_push(statement_push_observers, cycle_flow_push_observer);
-    list_push(statement_pull_observers, cycle_flow_pull_observer);
+    list_push(statement_push_observers, cycle_flow_push_statement_observer);
+    list_push(statement_pull_observers, cycle_flow_pull_statement_observer);
 
-    init_variables_filler_validator();
     list_push(statement_push_observers, variables_filler_push_observer);
     list_push(statement_pull_observers, variables_filler_pull_observer);
 
@@ -40,81 +39,90 @@ void init_program_validation() {
     list_push(statement_pull_observers, declaration_types_checker_pull_observer);
 }
 
-static void try_process_expression(expression_t *expression);
+static void try_process_expression(expression_t *expression, code_validation_state_t *state);
 
-static void try_process_statement(statement_t *statement) {
+static void try_process_statement(statement_t *statement, code_validation_state_t *state) {
     if (!statement)
         return;
 
     list_for(statement_push_observers, observe)
-        observe(statement);
+        observe(statement, state);
 
     switch (statement->kind) {
         case statement_kind_scope:
             list_for(statement->data.as_scope.statements, inner_statement)
-                try_process_statement(inner_statement);
+                try_process_statement(inner_statement, state);
             break;
         case statement_kind_if:
-            try_process_expression(statement->data.as_if.condition);
-            try_process_statement(statement->data.as_if.true_branch);
-            try_process_statement(statement->data.as_if.false_branch);
+            try_process_expression(statement->data.as_if.condition, state);
+            try_process_statement(statement->data.as_if.true_branch, state);
+            try_process_statement(statement->data.as_if.false_branch, state);
             break;
         case statement_kind_while:
         case statement_kind_do_while:
-            try_process_expression(statement->data.as_while.condition);
-            try_process_statement(statement->data.as_while.body);
+            try_process_expression(statement->data.as_while.condition, state);
+            try_process_statement(statement->data.as_while.body, state);
             break;
         case statement_kind_for:
-            try_process_statement(statement->data.as_for.before_first);
-            try_process_expression(statement->data.as_for.condition);
-            try_process_statement(statement->data.as_for.body);
-            try_process_statement(statement->data.as_for.after_each);
+            try_process_statement(statement->data.as_for.before_first, state);
+            try_process_expression(statement->data.as_for.condition, state);
+            try_process_statement(statement->data.as_for.body, state);
+            try_process_statement(statement->data.as_for.after_each, state);
             break;
         case statement_kind_variable_declaration:
-            try_process_expression(statement->data.as_variable_declaration.value);
+            try_process_expression(statement->data.as_variable_declaration.value, state);
             break;
         case statement_kind_assignment:
-            try_process_expression(statement->data.as_assignment.left);
-            try_process_expression(statement->data.as_assignment.right);
+            try_process_expression(statement->data.as_assignment.left, state);
+            try_process_expression(statement->data.as_assignment.right, state);
             break;
         default:
             break;
     }
 
     list_for(statement_pull_observers, observe)
-        observe(statement);
+        observe(statement, state);
 }
 
-static void try_process_expression(expression_t *expression) {
+static void try_process_expression(expression_t *expression, code_validation_state_t *state) {
     if (!expression)
         return;
 
     list_for(expression_push_observers, observe)
-        observe(expression);
+        observe(expression, state);
 
     switch (expression->kind) {
         case expression_kind_indexing:
-            try_process_expression(expression->data.as_indexing.array);
-            try_process_expression(expression->data.as_indexing.index);
+            try_process_expression(expression->data.as_indexing.array, state);
+            try_process_expression(expression->data.as_indexing.index, state);
             break;
         case expression_kind_function_call:
-            try_process_expression(expression->data.as_function_call.function);
+            try_process_expression(expression->data.as_function_call.function, state);
             list_for(expression->data.as_function_call.arguments, argument)
-                try_process_expression(argument);
+                try_process_expression(argument, state);
             break;
         case expression_kind_element_access:
-            try_process_expression(expression->data.as_element_access.source);
+            try_process_expression(expression->data.as_element_access.source, state);
             break;
         default:
             break;
     }
 
     list_for(expression_pull_observers, observe)
-        observe(expression);
+        observe(expression, state);
+}
+
+static void fill_state(code_validation_state_t *state) {
+    fill_cycle_flow_validator_state(&state->of_cycle_flow);
+    fill_variables_filler_state(&state->of_variables_filler);
+    fill_return_type_validator_state(&state->of_return_type);
 }
 
 void validate_program(program_t *program) {
-    return_type_function_push_observer(program->main);
+    code_validation_state_t state;
+    fill_state(&state);
 
-    try_process_statement(program->main->body);
+    return_type_function_push_observer(program->main, &state);
+
+    try_process_statement(program->main->body, &state);
 }
