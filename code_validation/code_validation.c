@@ -21,13 +21,14 @@ DICT(code_validation_stage_t, expression_observers_t *) expression_push_observer
 DICT(code_validation_stage_t, expression_observers_t *) expression_pull_observers;
 
 #define add_stage_observer(stage, method, node_type)                                                                   \
-    CONCAT(node_type, _observers_t)                                                                                    \
-    CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers)))));                               \
-    list_alloc(CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))))));                   \
     list_push(CONCAT(node_type, _observers),                                                                           \
-              CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))))));                    \
+              (CONCAT(node_type, _observers_t)) {});                                                                   \
+    CONCAT(node_type, _observers_t) *                                                                                  \
+    CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))))) =                              \
+        &list_last(CONCAT(node_type, _observers));                                                                     \
+    list_alloc(*CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))))));                  \
     dict_set(CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))), CONCAT(code_validation_stage_, stage),          \
-             &list_last(CONCAT(node_type, _observers)))
+             CONCAT(stage,  CONCAT(_, CONCAT(node_type, CONCAT(_, CONCAT(method, _observers))))))
 
 void init_program_validation() {
     list_alloc(statement_observers);
@@ -44,23 +45,23 @@ void init_program_validation() {
     add_stage_observer(before_ast_simplification, pull, expression);
 
     init_cycle_flow_validator();
-    list_push(before_ast_simplification_statement_push_observers, cycle_flow_push_statement_observer);
-    list_push(before_ast_simplification_statement_pull_observers, cycle_flow_pull_statement_observer);
+    list_push(*before_ast_simplification_statement_push_observers, cycle_flow_push_statement_observer);
+    list_push(*before_ast_simplification_statement_pull_observers, cycle_flow_pull_statement_observer);
 
-    list_push(before_ast_simplification_statement_push_observers, variables_filler_push_observer);
-    list_push(before_ast_simplification_statement_pull_observers, variables_filler_pull_observer);
+    list_push(*before_ast_simplification_statement_push_observers, variables_filler_push_observer);
+    list_push(*before_ast_simplification_statement_pull_observers, variables_filler_pull_observer);
 
-    list_push(before_ast_simplification_expression_push_observers, indexing_expression_push_observer);
+    list_push(*before_ast_simplification_expression_push_observers, indexing_expression_push_observer);
 
-    list_push(before_ast_simplification_statement_push_observers, return_type_statement_push_observer);
+    list_push(*before_ast_simplification_statement_push_observers, return_type_statement_push_observer);
 
-    list_push(before_ast_simplification_expression_push_observers,
+    list_push(*before_ast_simplification_expression_push_observers,
               variables_usage_after_declaration_expression_push_observer);
-    list_push(before_ast_simplification_statement_push_observers,
+    list_push(*before_ast_simplification_statement_push_observers,
               variables_usage_after_declaration_statement_push_observer);
 
-    list_push(before_ast_simplification_statement_pull_observers, assignment_types_checker_pull_observer);
-    list_push(before_ast_simplification_statement_pull_observers, declaration_types_checker_pull_observer);
+    list_push(*before_ast_simplification_statement_pull_observers, assignment_types_checker_pull_observer);
+    list_push(*before_ast_simplification_statement_pull_observers, declaration_types_checker_pull_observer);
 }
 
 static void try_process_expression(expression_t *expression, code_validation_state_t *state);
