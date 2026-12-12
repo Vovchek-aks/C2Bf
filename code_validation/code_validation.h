@@ -23,7 +23,14 @@ typedef struct {
     type_t *current_function_return_type;
 } return_type_validator_state_t;
 
+typedef enum {
+    code_validation_stage_before_ast_simplification,
+    code_validation_stage_after_ast_simplification,
+    code_validation_stages_count __attribute__((unused)),
+} code_validation_stage_t;
+
 typedef struct {
+    code_validation_stage_t stage;
     cycle_flow_validator_state_t of_cycle_flow;
     variables_filler_state_t of_variables_filler;
     return_type_validator_state_t of_return_type;
